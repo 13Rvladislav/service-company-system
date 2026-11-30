@@ -2,6 +2,7 @@ package ru.servicecompany.auth.kafka;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.EnableKafka;
@@ -21,309 +22,127 @@ import java.util.Map;
 @EnableKafka
 public class KafkaConsumerConfig {
 
-    private static final String BOOTSTRAP_SERVERS =
-            "localhost:29092";
+    @Value("${spring.kafka.bootstrap-servers}")
+    private String bootstrapServers;
 
-    private static final String GROUP_ID =
-            "auth-service-group";
+    private static final String GROUP_ID = "auth-service-group";
 
-    /**
-     * ============================================================
-     * PROFILE FAILED
-     * ============================================================
-     */
+    private <T> ConsumerFactory<String, T> createConsumerFactory(
+            Class<T> eventClass,
+            String groupId
+    ) {
+        Map<String, Object> properties = new HashMap<>();
+
+        properties.put(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                bootstrapServers
+        );
+
+        properties.put(
+                ConsumerConfig.GROUP_ID_CONFIG,
+                groupId
+        );
+
+        properties.put(
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                "earliest"
+        );
+
+        properties.put(
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
+                true
+        );
+
+        properties.put(
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class
+        );
+
+        JacksonJsonDeserializer<T> deserializer =
+                new JacksonJsonDeserializer<>(eventClass);
+
+        deserializer.ignoreTypeHeaders();
+
+        deserializer.trustedPackages(
+                "ru.servicecompany.user.kafka.event",
+                "ru.servicecompany.auth.kafka.event"
+        );
+
+        return new DefaultKafkaConsumerFactory<>(
+                properties,
+                new StringDeserializer(),
+                deserializer
+        );
+    }
+
+    private <T> ConcurrentKafkaListenerContainerFactory<String, T>
+    createListenerFactory(ConsumerFactory<String, T> consumerFactory) {
+
+        ConcurrentKafkaListenerContainerFactory<String, T> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+
+        factory.setConsumerFactory(consumerFactory);
+
+        return factory;
+    }
 
     @Bean
     public ConsumerFactory<String, ProfileFailedEvent>
     profileFailedConsumerFactory() {
-
-        Map<String, Object> properties =
-                new HashMap<>();
-
-        properties.put(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                BOOTSTRAP_SERVERS
-        );
-
-        properties.put(
-                ConsumerConfig.GROUP_ID_CONFIG,
+        return createConsumerFactory(
+                ProfileFailedEvent.class,
                 GROUP_ID
-        );
-
-        properties.put(
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
-                "earliest"
-        );
-
-        properties.put(
-                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
-                true
-        );
-
-        properties.put(
-                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
-                StringDeserializer.class
-        );
-
-        JacksonJsonDeserializer<ProfileFailedEvent>
-                deserializer =
-                new JacksonJsonDeserializer<>(
-                        ProfileFailedEvent.class
-                );
-
-        deserializer.ignoreTypeHeaders();
-
-        deserializer.trustedPackages(
-                "ru.servicecompany.user.kafka.event",
-                "ru.servicecompany.auth.kafka.event"
-        );
-
-        return new DefaultKafkaConsumerFactory<>(
-                properties,
-                new StringDeserializer(),
-                deserializer
         );
     }
 
     @Bean(name = "profileFailedKafkaListenerContainerFactory")
-    public ConcurrentKafkaListenerContainerFactory<
-            String,
-            ProfileFailedEvent
-            >
+    public ConcurrentKafkaListenerContainerFactory<String, ProfileFailedEvent>
     profileFailedKafkaListenerContainerFactory() {
-
-        ConcurrentKafkaListenerContainerFactory<
-                String,
-                ProfileFailedEvent
-                > factory =
-                new ConcurrentKafkaListenerContainerFactory<>();
-
-        factory.setConsumerFactory(
-                profileFailedConsumerFactory()
-        );
-
-        return factory;
+        return createListenerFactory(profileFailedConsumerFactory());
     }
-
-    /**
-     * ============================================================
-     * PROFILE RESPONSE
-     * ============================================================
-     */
 
     @Bean
     public ConsumerFactory<String, ProfileResponseEvent>
     profileResponseConsumerFactory() {
-
-        Map<String, Object> properties =
-                new HashMap<>();
-
-        properties.put(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                BOOTSTRAP_SERVERS
-        );
-
-        properties.put(
-                ConsumerConfig.GROUP_ID_CONFIG,
+        return createConsumerFactory(
+                ProfileResponseEvent.class,
                 "auth-profile-response-group"
-        );
-
-        properties.put(
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
-                "earliest"
-        );
-
-        properties.put(
-                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
-                true
-        );
-
-        properties.put(
-                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
-                StringDeserializer.class
-        );
-
-        JacksonJsonDeserializer<ProfileResponseEvent>
-                deserializer =
-                new JacksonJsonDeserializer<>(
-                        ProfileResponseEvent.class
-                );
-
-        deserializer.ignoreTypeHeaders();
-
-        deserializer.trustedPackages(
-                "ru.servicecompany.user.kafka.event",
-                "ru.servicecompany.auth.kafka.event"
-        );
-
-        return new DefaultKafkaConsumerFactory<>(
-                properties,
-                new StringDeserializer(),
-                deserializer
         );
     }
 
     @Bean(name = "profileResponseKafkaListenerContainerFactory")
-    public ConcurrentKafkaListenerContainerFactory<
-            String,
-            ProfileResponseEvent
-            >
+    public ConcurrentKafkaListenerContainerFactory<String, ProfileResponseEvent>
     profileResponseKafkaListenerContainerFactory() {
-
-        ConcurrentKafkaListenerContainerFactory<
-                String,
-                ProfileResponseEvent
-                > factory =
-                new ConcurrentKafkaListenerContainerFactory<>();
-
-        factory.setConsumerFactory(
-                profileResponseConsumerFactory()
-        );
-
-        return factory;
+        return createListenerFactory(profileResponseConsumerFactory());
     }
 
     @Bean
     public ConsumerFactory<String, ProfileDeleteResponseEvent>
     profileDeleteResponseConsumerFactory() {
-
-        Map<String, Object> properties =
-                new HashMap<>();
-
-        properties.put(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                BOOTSTRAP_SERVERS
-        );
-
-        properties.put(
-                ConsumerConfig.GROUP_ID_CONFIG,
+        return createConsumerFactory(
+                ProfileDeleteResponseEvent.class,
                 "auth-profile-delete-response-group"
-        );
-
-        properties.put(
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
-                "earliest"
-        );
-
-        properties.put(
-                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
-                true
-        );
-
-        properties.put(
-                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
-                StringDeserializer.class
-        );
-
-        JacksonJsonDeserializer<ProfileDeleteResponseEvent>
-                deserializer =
-                new JacksonJsonDeserializer<>(
-                        ProfileDeleteResponseEvent.class
-                );
-
-        deserializer.ignoreTypeHeaders();
-
-        deserializer.trustedPackages(
-                "ru.servicecompany.user.kafka.event",
-                "ru.servicecompany.auth.kafka.event"
-        );
-
-        return new DefaultKafkaConsumerFactory<>(
-                properties,
-                new StringDeserializer(),
-                deserializer
         );
     }
 
     @Bean(name = "profileDeleteResponseKafkaListenerContainerFactory")
-    public ConcurrentKafkaListenerContainerFactory<
-            String,
-            ProfileDeleteResponseEvent
-            >
+    public ConcurrentKafkaListenerContainerFactory<String, ProfileDeleteResponseEvent>
     profileDeleteResponseKafkaListenerContainerFactory() {
-
-        ConcurrentKafkaListenerContainerFactory<
-                String,
-                ProfileDeleteResponseEvent
-                > factory =
-                new ConcurrentKafkaListenerContainerFactory<>();
-
-        factory.setConsumerFactory(
-                profileDeleteResponseConsumerFactory()
-        );
-
-        return factory;
+        return createListenerFactory(profileDeleteResponseConsumerFactory());
     }
 
     @Bean
     public ConsumerFactory<String, ProfileUpdateResponseEvent>
     profileUpdateResponseConsumerFactory() {
-
-        Map<String, Object> properties =
-                new HashMap<>();
-
-        properties.put(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                BOOTSTRAP_SERVERS
-        );
-
-        properties.put(
-                ConsumerConfig.GROUP_ID_CONFIG,
+        return createConsumerFactory(
+                ProfileUpdateResponseEvent.class,
                 "auth-profile-update-response-group"
-        );
-
-        properties.put(
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
-                "earliest"
-        );
-
-        properties.put(
-                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG,
-                true
-        );
-
-        properties.put(
-                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
-                StringDeserializer.class
-        );
-
-        JacksonJsonDeserializer<ProfileUpdateResponseEvent>
-                deserializer =
-                new JacksonJsonDeserializer<>(
-                        ProfileUpdateResponseEvent.class
-                );
-
-        deserializer.ignoreTypeHeaders();
-
-        deserializer.trustedPackages(
-                "ru.servicecompany.user.kafka.event",
-                "ru.servicecompany.auth.kafka.event"
-        );
-
-        return new DefaultKafkaConsumerFactory<>(
-                properties,
-                new StringDeserializer(),
-                deserializer
         );
     }
 
     @Bean(name = "profileUpdateResponseKafkaListenerContainerFactory")
-    public ConcurrentKafkaListenerContainerFactory<
-            String,
-            ProfileUpdateResponseEvent
-            >
+    public ConcurrentKafkaListenerContainerFactory<String, ProfileUpdateResponseEvent>
     profileUpdateResponseKafkaListenerContainerFactory() {
-
-        ConcurrentKafkaListenerContainerFactory<
-                String,
-                ProfileUpdateResponseEvent
-                > factory =
-                new ConcurrentKafkaListenerContainerFactory<>();
-
-        factory.setConsumerFactory(
-                profileUpdateResponseConsumerFactory()
-        );
-
-        return factory;
+        return createListenerFactory(profileUpdateResponseConsumerFactory());
     }
 }
